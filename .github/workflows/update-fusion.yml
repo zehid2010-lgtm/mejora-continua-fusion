@@ -37,8 +37,14 @@ jobs:
               require(isinstance(c.get("days"), str), "Dias incorrectos")
               parts = c.get("parts")
               require(isinstance(parts, list) and len(parts) == 8, "Indicadores incorrectos")
-              for values, size in zip(parts, sizes):
-                  require(isinstance(values, list) and len(values) == size and all(type(v) is int and v in [0,1] for v in values), "Condiciones incorrectas")
+              for idx, (values, size) in enumerate(zip(parts, sizes)):
+                  require(isinstance(values, list), f"Indicador {idx+1}: se esperaba una lista")
+                  require(len(values) == size, f"Indicador {idx+1}: longitud {len(values)}, esperada {size}")
+                  normalized = []
+                  for v in values:
+                      require(type(v) in (int, float, bool, str) and (v in (0, 1) or v in ("0", "1")), f"Indicador {idx+1}: valor no binario ({type(v).__name__})")
+                      normalized.append(int(v))
+                  parts[idx] = normalized
           root = pathlib.Path(".fusion-incoming")
           folder = root / hashlib.sha256(batch.encode()).hexdigest()
           folder.mkdir(parents=True, exist_ok=True)
@@ -58,7 +64,7 @@ jobs:
               newer = not current.get("date") or datekey(p["date"]) > datekey(current["date"])
               same = current.get("date") == p["date"] and batch >= current.get("batchId", "")
               if newer or same:
-                  datafile.write_text(json.dumps({"clients":clients,"date":p["date"],"batchId":batch}, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
+                  datafile.write_text(json.dumps({**current,"clients":clients,"date":p["date"],"batchId":batch}, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
                   print("Reporte completo: " + str(total) + " clientes, corte " + p["date"])
               else:
                   print("Reporte anterior conservado sin reemplazar los datos mas recientes")
